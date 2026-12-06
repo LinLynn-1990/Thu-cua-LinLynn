@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Ngăn Thư Kỷ Niệm — Bộ Sưu Tập Phong Bì 3D</title>
+  <title>Ngăn Thư Kỷ Niệm</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Corinthia:wght@400;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Corinthia:wght@400;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Cormorant+Infant:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Cormorant+Upright:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <style>
@@ -38,6 +38,18 @@
 
     .font-corinthia {
       font-family: 'Corinthia', cursive;
+    }
+
+    .font-letter-garamond {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+    }
+
+    .font-letter-infant {
+      font-family: 'Cormorant Infant', Georgia, serif;
+    }
+
+    .font-letter-upright {
+      font-family: 'Cormorant Upright', Georgia, serif;
     }
 
     /* Miniature Envelope Thumbnail */
@@ -286,8 +298,8 @@
     }
 
     .card-container.flipped {
-      width: min(440px, 92vw);
-      height: min(680px, 75vh);
+      width: min(480px, 92vw);
+      height: min(780px, 81vh);
     }
 
     .envelope-wrapper:not(.opened) .card-container {
@@ -303,7 +315,7 @@
     }
 
     .envelope-wrapper.opened .card-container.popped.flipped {
-      transform: translateX(-50%) translateY(45px) scale(1);
+      transform: translateX(-50%) translateY(65px) scale(1);
       z-index: 15;
     }
 
@@ -575,6 +587,10 @@
             class="px-5 py-2 rounded-full text-xs sm:text-sm font-medium bg-pink-600 hover:bg-pink-700 text-white shadow-md transition active:scale-95">
             Đọc nội dung thư
           </button>
+          <button id="editLetterBtn" type="button"
+            class="px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 shadow-sm transition active:scale-95">
+            ✏️ Chỉnh sửa thư
+          </button>
           <button id="resetBtn" type="button"
             class="px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white hover:bg-stone-100 text-stone-700 shadow-sm transition active:scale-95">
             Gấp lại vào ngăn
@@ -588,7 +604,7 @@
   <div id="createModal" class="fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-sm hidden flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-2xl border border-stone-200 max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-stone-100 pb-3 mb-4">
-        <h2 class="text-base sm:text-lg font-bold text-stone-800">✉️ Tạo bức thư mới vào ngăn</h2>
+        <h2 id="createModalTitle" class="text-base sm:text-lg font-bold text-stone-800">✉️ Tạo bức thư mới vào ngăn</h2>
         <button id="closeCreateBtn" type="button" class="text-stone-400 hover:text-stone-700 text-lg px-2">✕</button>
       </div>
 
@@ -616,6 +632,17 @@
         <div>
           <label class="block text-xs font-semibold text-stone-600 mb-2">Chọn màu phong bì đi kèm</label>
           <div id="envColorGrid" class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
+        </div>
+
+        <!-- Font Selector -->
+        <div>
+          <label for="cFont" class="block text-xs font-semibold text-stone-600 mb-1">Chọn font chữ nội dung thư</label>
+          <select id="cFont"
+            class="w-full px-3 py-2 rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 text-sm">
+            <option value="garamond">Cormorant Garamond (Cổ điển)</option>
+            <option value="infant">Cormorant Infant — Mạnh mẽ</option>
+            <option value="upright">Cormorant Upright — Mềm mại</option>
+          </select>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -660,7 +687,7 @@
             class="px-4 py-2 rounded-xl text-xs font-medium bg-stone-100 hover:bg-stone-200 text-stone-700 transition">
             Hủy
           </button>
-          <button type="submit"
+          <button id="createSubmitBtn" type="submit"
             class="px-5 py-2 rounded-xl text-xs font-semibold bg-teal-700 hover:bg-teal-800 text-white shadow-sm transition">
             Lưu thư vào ngăn
           </button>
@@ -834,6 +861,29 @@
     let letters = [];
     let accounts = [];
     let activeLetter = null;
+    let activeDecryptedData = null;
+    let activePassword = '';
+    let editingLetterId = null;
+
+    function getLetterFontClass(fontKey) {
+      if (fontKey === 'infant') return 'font-letter-infant';
+      if (fontKey === 'upright') return 'font-letter-upright';
+      return 'font-letter-garamond';
+    }
+
+    function applyLetterFont(fontKey) {
+      const cls = getLetterFontClass(fontKey);
+      const targets = [
+        document.getElementById('letterGreeting'),
+        document.getElementById('letterBody'),
+        document.getElementById('letterSignature')
+      ];
+      targets.forEach(el => {
+        if (!el) return;
+        el.classList.remove('font-serif-letter', 'font-letter-garamond', 'font-letter-infant', 'font-letter-upright');
+        el.classList.add(cls);
+      });
+    }
     let selectedCreateTheme = 'hoa';
     let selectedCreateEnv = 'rose';
     let isOpen = false;
@@ -894,7 +944,7 @@
             }
 
             const cloudOrig = cloudLetters.find(l => l.id === 'pigeon-original');
-            const origLetter = cloudOrig ? { ...INITIAL_LETTERS[0], title: cloudOrig.title || INITIAL_LETTERS[0].title } : INITIAL_LETTERS[0];
+            const origLetter = cloudOrig ? { ...INITIAL_LETTERS[0], ...cloudOrig, protected: true } : INITIAL_LETTERS[0];
             const nonOrig = cloudLetters.filter(l => l.id !== 'pigeon-original');
             letters = [origLetter, ...nonOrig];
             saveLetters();
@@ -1274,6 +1324,8 @@
       isOpen = false;
       isFlipped = false;
       activeLetter = null;
+      activeDecryptedData = null;
+      activePassword = '';
       viewerModal.classList.add('hidden');
       envelope.classList.remove('opened');
       cardContainer.classList.remove('popped', 'flipped');
@@ -1281,6 +1333,8 @@
     }
 
     function renderDecryptedLetter(data) {
+      const fontKey = data.font || (activeLetter && activeLetter.font) || 'garamond';
+      applyLetterFont(fontKey);
       document.getElementById('letterGreeting').textContent = data.greeting || '';
       document.getElementById('letterTag').textContent = data.tag || '';
       document.getElementById('letterSignature').textContent = data.signature || '';
@@ -1345,6 +1399,8 @@
       unlockBtn.textContent = 'Đang mở...';
       try {
         const data = await decryptPayload(activeLetter.payload, pass);
+        activeDecryptedData = data;
+        activePassword = pass;
         renderDecryptedLetter(data);
         passwordInput.value = '';
         animateEnvelopeOpen();
@@ -1572,20 +1628,61 @@
     });
 
     const createModal = document.getElementById('createModal');
+    const createModalTitle = document.getElementById('createModalTitle');
+    const createSubmitBtn = document.getElementById('createSubmitBtn');
+
+    function closeCreateModal() {
+      editingLetterId = null;
+      createModal.classList.add('hidden');
+    }
+
     document.getElementById('openCreateBtn').addEventListener('click', () => {
+      editingLetterId = null;
+      createModalTitle.textContent = '✉️ Tạo bức thư mới vào ngăn';
+      createSubmitBtn.textContent = 'Lưu thư vào ngăn';
+      document.getElementById('createForm').reset();
       const today = new Date().toISOString().split('T')[0];
       document.getElementById('cDate').value = today;
+      document.getElementById('cGreeting').value = 'Gửi bạn,';
+      document.getElementById('cTag').value = 'For You';
+      document.getElementById('cSignature').value = '— Thương mến';
+      document.getElementById('cFont').value = 'garamond';
+      selectedCreateTheme = 'hoa';
+      selectedCreateEnv = 'pink';
       renderThemePicker();
       renderEnvColorPicker();
       createModal.classList.remove('hidden');
     });
-    document.getElementById('closeCreateBtn').addEventListener('click', () => createModal.classList.add('hidden'));
-    document.getElementById('cancelCreateBtn').addEventListener('click', () => createModal.classList.add('hidden'));
+
+    document.getElementById('editLetterBtn').addEventListener('click', () => {
+      if (!activeLetter || !activeDecryptedData) return;
+      editingLetterId = activeLetter.id;
+      createModalTitle.textContent = '✏️ Chỉnh sửa bức thư';
+      createSubmitBtn.textContent = 'Lưu chỉnh sửa';
+      document.getElementById('cTitle').value = activeLetter.title || '';
+      document.getElementById('cDate').value = activeLetter.date || '';
+      selectedCreateTheme = activeLetter.theme || 'hoa';
+      selectedCreateEnv = activeLetter.envelopeColor || 'teal';
+      renderThemePicker();
+      renderEnvColorPicker();
+      document.getElementById('cFont').value = activeDecryptedData.font || activeLetter.font || 'garamond';
+      document.getElementById('cGreeting').value = activeDecryptedData.greeting || '';
+      document.getElementById('cTag').value = activeDecryptedData.tag || '';
+      document.getElementById('cBody').value = activeDecryptedData.body || '';
+      document.getElementById('cPs').value = activeDecryptedData.ps || '';
+      document.getElementById('cSignature').value = activeDecryptedData.signature || '';
+      document.getElementById('cPassword').value = activePassword || '';
+      createModal.classList.remove('hidden');
+    });
+
+    document.getElementById('closeCreateBtn').addEventListener('click', closeCreateModal);
+    document.getElementById('cancelCreateBtn').addEventListener('click', closeCreateModal);
 
     document.getElementById('createForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const title = document.getElementById('cTitle').value.trim();
       const date = document.getElementById('cDate').value;
+      const font = document.getElementById('cFont').value || 'garamond';
       const greeting = document.getElementById('cGreeting').value.trim();
       const tag = document.getElementById('cTag').value.trim();
       const body = document.getElementById('cBody').value.trim();
@@ -1594,13 +1691,59 @@
       const pass = document.getElementById('cPassword').value.trim();
       if (!title || !body || !pass) return;
 
-      const payload = await encryptPayload({ greeting, tag, body, ps, signature }, pass);
+      const updatedData = { greeting, tag, body, ps, signature, font };
+      const payload = await encryptPayload(updatedData, pass);
+
+      if (editingLetterId) {
+        const target = letters.find(l => l.id === editingLetterId);
+        if (!target) {
+          closeCreateModal();
+          return;
+        }
+        target.title = title;
+        target.date = date;
+        target.theme = selectedCreateTheme;
+        target.envelopeColor = selectedCreateEnv;
+        target.font = font;
+        target.payload = payload;
+        if (!target.createdAt) target.createdAt = Date.now();
+
+        saveLetters();
+        renderDrawer();
+
+        if (activeLetter && activeLetter.id === target.id) {
+          activeLetter = target;
+          activeDecryptedData = updatedData;
+          activePassword = pass;
+          document.getElementById('viewerTitleBadge').textContent = target.title;
+          document.getElementById('viewerDateBadge').textContent = formatDisplayDate(target.date);
+          applyEnvelopePalette(target.envelopeColor);
+          document.getElementById('cardFrontImg').src = THEME_IMAGES[target.theme] || THEME_IMAGES['chim-bo-cau'];
+          renderDecryptedLetter(updatedData);
+        }
+
+        closeCreateModal();
+        if (db) {
+          try {
+            await db.collection('letters').doc(target.id).set(target, { merge: true });
+            showToast('Đã lưu chỉnh sửa bức thư!');
+          } catch (err) {
+            console.warn('Firestore update error:', err);
+            showToast('Đã lưu chỉnh sửa trên máy (chưa đồng bộ được lên mạng).');
+          }
+        } else {
+          showToast('Đã lưu chỉnh sửa bức thư!');
+        }
+        return;
+      }
+
       const newLetter = {
         id: 'letter-' + Date.now(),
         title,
         date,
         theme: selectedCreateTheme,
         envelopeColor: selectedCreateEnv,
+        font,
         protected: false,
         createdAt: Date.now(),
         payload
@@ -1609,7 +1752,7 @@
       letters.push(newLetter);
       saveLetters();
       renderDrawer();
-      createModal.classList.add('hidden');
+      closeCreateModal();
       document.getElementById('createForm').reset();
       if (db) {
         try {
