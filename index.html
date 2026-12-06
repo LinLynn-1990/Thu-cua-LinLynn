@@ -307,7 +307,7 @@
     }
 
     .envelope-wrapper.opened .card-container.popped {
-      transform: translateX(-50%) translateY(-200px) scale(1);
+      transform: translateX(-50%) translateY(-15px) scale(1);
       opacity: 1;
       z-index: 10;
       pointer-events: auto;
@@ -322,13 +322,13 @@
     @media (max-width: 640px) {
       .card-container.flipped {
         width: 92vw;
-        height: min(620px, 73vh);
+        height: min(580px, 68vh);
       }
       .envelope-wrapper.opened .card-container.popped {
-        transform: translateX(-50%) translateY(-185px) scale(1);
+        transform: translateX(-50%) translateY(-12px) scale(1);
       }
       .envelope-wrapper.opened .card-container.popped.flipped {
-        transform: translateX(-50%) translateY(35px) scale(1);
+        transform: translateX(-50%) translateY(15px) scale(1);
       }
     }
 
@@ -582,17 +582,17 @@
 
       <div id="openedControls" class="hidden flex-col items-center gap-2">
         <p id="hintText" class="text-xs sm:text-sm text-white/90 text-center">Chạm vào tấm thiệp để lật xem bức thư</p>
-        <div class="flex flex-wrap items-center justify-center gap-2.5">
+        <div class="flex items-center justify-center gap-2 flex-nowrap">
+          <button id="editLetterBtn" type="button" aria-label="Chỉnh sửa thư" title="Chỉnh sửa thư"
+            class="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-sm bg-amber-50 hover:bg-amber-100 text-amber-900 shadow-sm transition active:scale-95">
+            ✏️
+          </button>
           <button id="flipBtn" type="button"
-            class="px-5 py-2 rounded-full text-xs sm:text-sm font-medium bg-pink-600 hover:bg-pink-700 text-white shadow-md transition active:scale-95">
+            class="px-4 sm:px-5 py-2 rounded-full text-xs sm:text-sm font-medium bg-pink-600 hover:bg-pink-700 text-white shadow-md transition active:scale-95 whitespace-nowrap">
             Đọc nội dung thư
           </button>
-          <button id="editLetterBtn" type="button"
-            class="px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-amber-50 hover:bg-amber-100 text-amber-900 shadow-sm transition active:scale-95">
-            ✏️ Chỉnh sửa thư
-          </button>
           <button id="resetBtn" type="button"
-            class="px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white hover:bg-stone-100 text-stone-700 shadow-sm transition active:scale-95">
+            class="px-3.5 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium bg-white hover:bg-stone-100 text-stone-700 shadow-sm transition active:scale-95 whitespace-nowrap">
             Gấp lại vào ngăn
           </button>
         </div>
@@ -1314,6 +1314,7 @@
       lockError.classList.add('hidden');
       passwordInput.value = '';
       flipBtn.textContent = 'Đọc nội dung thư';
+      hintText.classList.remove('hidden');
 
       viewerModal.classList.remove('hidden');
       setTimeout(() => passwordInput.focus(), 100);
@@ -1425,6 +1426,7 @@
       isFlipped = !isFlipped;
       cardContainer.classList.toggle('flipped', isFlipped);
       flipBtn.textContent = isFlipped ? 'Xem mặt tranh màu nước' : 'Đọc nội dung thư';
+      hintText.classList.toggle('hidden', isFlipped);
     }
 
     function foldBackEnvelope() {
