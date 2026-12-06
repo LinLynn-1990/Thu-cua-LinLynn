@@ -6,7 +6,7 @@
   <title>Ngăn Thư Kỷ Niệm — Bộ Sưu Tập Phong Bì 3D</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Corinthia:wght@400;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <style>
@@ -34,6 +34,10 @@
 
     .font-serif-letter {
       font-family: 'Cormorant Garamond', Georgia, serif;
+    }
+
+    .font-corinthia {
+      font-family: 'Corinthia', cursive;
     }
 
     /* Miniature Envelope Thumbnail */
@@ -273,10 +277,17 @@
       transform-style: preserve-3d;
       transition:
         transform 0.95s cubic-bezier(0.34, 1.56, 0.64, 1),
+        width 0.55s ease,
+        height 0.55s ease,
         opacity 0.4s ease;
       z-index: 4;
       opacity: 0;
       pointer-events: none;
+    }
+
+    .card-container.flipped {
+      width: min(440px, 92vw);
+      height: min(680px, 75vh);
     }
 
     .envelope-wrapper:not(.opened) .card-container {
@@ -291,9 +302,21 @@
       clip-path: none;
     }
 
+    .envelope-wrapper.opened .card-container.popped.flipped {
+      transform: translateX(-50%) translateY(45px) scale(1);
+      z-index: 15;
+    }
+
     @media (max-width: 640px) {
+      .card-container.flipped {
+        width: 92vw;
+        height: min(620px, 73vh);
+      }
       .envelope-wrapper.opened .card-container.popped {
         transform: translateX(-50%) translateY(-185px) scale(1);
+      }
+      .envelope-wrapper.opened .card-container.popped.flipped {
+        transform: translateX(-50%) translateY(35px) scale(1);
       }
     }
 
@@ -357,6 +380,8 @@
       animation: shake 0.35s ease;
     }
   </style>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
 </head>
 <body class="min-h-screen flex flex-col text-stone-800 antialiased">
 
@@ -370,21 +395,19 @@
         <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-teal-50 border border-teal-200 flex items-center justify-center text-2xl shadow-sm">
           ✉️
         </div>
-        <h1 class="font-serif-letter text-2xl sm:text-3xl font-bold text-stone-800">Ngăn Thư Kỷ Niệm</h1>
-        <p class="text-xs sm:text-sm text-stone-500 mt-1">Nhập email cá nhân và mật khẩu đã được cấp để mở ngăn thư</p>
+        <h1 class="font-serif-letter uppercase tracking-wider text-2xl sm:text-3xl font-bold text-stone-800">NGĂN THƯ KỶ NIỆM</h1>
       </div>
 
       <form id="loginForm" class="space-y-4">
         <div>
-          <label for="loginEmail" class="block text-xs font-semibold text-stone-700 mb-1.5">Email cá nhân (ID)</label>
-          <input id="loginEmail" type="email" required autocomplete="email" placeholder="tenban@gmail.com"
+          <label for="loginEmail" class="block text-xs font-semibold text-stone-700 mb-1.5">Tên đăng nhập (ID)</label>
+          <input id="loginEmail" type="text" required autocomplete="username" placeholder="Nhập ID..."
             class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-transparent">
         </div>
 
         <div>
           <div class="flex items-center justify-between mb-1.5">
-            <label for="loginPassword" class="block text-xs font-semibold text-stone-700">Mật khẩu truyền miệng</label>
-            <span id="authDemoHint" class="text-[11px] text-teal-700 font-medium">Mẫu: linlynn@gmail.com / 2026</span>
+            <label for="loginPassword" class="block text-xs font-semibold text-stone-700">Mật khẩu</label>
           </div>
           <div class="relative">
             <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="Nhập mật khẩu..."
@@ -414,7 +437,7 @@
         <div class="flex items-center gap-2.5">
           <span class="text-xl">🕊️</span>
           <div>
-            <h1 class="font-serif-letter text-lg sm:text-xl font-bold text-stone-800 leading-tight">Ngăn Thư Kỷ Niệm</h1>
+            <h1 class="font-serif-letter uppercase tracking-wider text-lg sm:text-xl font-bold text-stone-800 leading-tight">NGĂN THƯ KỶ NIỆM</h1>
             <p id="currentUserEmail" class="text-[11px] text-stone-500 leading-tight"></p>
           </div>
         </div>
@@ -424,13 +447,6 @@
             class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-teal-700 hover:bg-teal-800 text-white shadow-sm transition active:scale-95">
             <span>＋</span>
             <span>Tạo thư mới</span>
-          </button>
-
-          <button id="openSettingsBtn" type="button"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-white hover:bg-stone-100 text-stone-700 border border-stone-200 shadow-sm transition">
-            <span>⚙️</span>
-            <span class="hidden sm:inline">Tài khoản &amp; Xuất GitHub</span>
-            <span class="sm:hidden">Xuất web</span>
           </button>
 
           <button id="soundToggle" type="button"
@@ -453,7 +469,7 @@
     <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8">
       <div class="flex flex-wrap items-end justify-between gap-3 mb-6">
         <div>
-          <h2 class="font-serif-letter text-2xl sm:text-3xl font-bold text-stone-800">Các phong bì trong ngăn</h2>
+          <h2 class="font-corinthia text-4xl sm:text-5xl text-stone-800 leading-none">Thư gửi người...</h2>
           <p class="text-xs sm:text-sm text-stone-500 mt-0.5">Chạm vào từng phong bì để nhập mật khẩu riêng và mở đọc</p>
         </div>
         <span id="letterCountBadge" class="text-xs font-medium text-teal-800 bg-teal-50 border border-teal-200 px-3 py-1 rounded-full"></span>
@@ -533,7 +549,7 @@
       <div id="lockPanel" class="w-full max-w-xs bg-white/95 backdrop-blur-md border border-stone-200 rounded-2xl p-3.5 shadow-lg flex flex-col gap-2">
         <div class="flex items-center justify-between">
           <label for="passwordInput" class="text-xs font-semibold text-stone-700">🔒 Mật khẩu bức thư này</label>
-          <span id="letterDemoHint" class="text-[11px] text-teal-700 font-medium">Mẫu gốc: 2026</span>
+          
         </div>
         <div class="flex items-center gap-2">
           <div class="relative flex-1">
@@ -653,6 +669,69 @@
     </div>
   </div>
 
+  <!-- 4B. DELETE CONFIRMATION MODAL -->
+  <div id="deleteModal" class="fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-stone-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+        <h3 class="text-base font-bold text-stone-800">🗑️ Xác nhận xoá thư</h3>
+        <button id="closeDeleteBtn" type="button" class="text-stone-400 hover:text-stone-700 text-lg px-2">✕</button>
+      </div>
+      <p class="text-sm text-stone-600">
+        Bạn có chắc chắn muốn xoá bức thư <strong id="deleteLetterTitle" class="text-stone-800"></strong> khỏi ngăn không?
+      </p>
+      <form id="deleteForm" class="space-y-4">
+        <div>
+          <label for="deleteConfirmInput" class="block text-xs font-semibold text-stone-600 mb-1.5">
+            Gõ chữ <span class="text-red-600 font-bold">có</span> để xác nhận xoá
+          </label>
+          <input id="deleteConfirmInput" type="text" autocomplete="off" placeholder="Nhập chữ có..."
+            class="w-full px-3 py-2 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-red-500">
+          <p id="deleteError" class="text-xs text-red-600 mt-1.5 hidden">Vui lòng nhập đúng chữ "có" để xác nhận xoá thư.</p>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="cancelDeleteBtn" type="button"
+            class="px-4 py-2 rounded-xl text-xs font-medium bg-stone-100 hover:bg-stone-200 text-stone-700 transition">
+            Hủy
+          </button>
+          <button id="confirmDeleteBtn" type="submit" disabled
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 disabled:bg-red-300 disabled:cursor-not-allowed text-white shadow-sm transition">
+            Đồng ý
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4C. RENAME LETTER MODAL -->
+  <div id="renameModal" class="fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-stone-200 space-y-4">
+      <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+        <h3 class="text-base font-bold text-stone-800">✏️ Sửa tên bức thư</h3>
+        <button id="closeRenameBtn" type="button" class="text-stone-400 hover:text-stone-700 text-lg px-2">✕</button>
+      </div>
+      <form id="renameForm" class="space-y-4">
+        <div>
+          <label for="renameTitleInput" class="block text-xs font-semibold text-stone-600 mb-1.5">
+            Tên hiển thị mới
+          </label>
+          <input id="renameTitleInput" type="text" required maxlength="80" placeholder="Nhập tên mới cho bức thư..."
+            class="w-full px-3 py-2 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-teal-600">
+          <p id="renameError" class="text-xs text-red-600 mt-1.5 hidden">Vui lòng nhập tên bức thư.</p>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="cancelRenameBtn" type="button"
+            class="px-4 py-2 rounded-xl text-xs font-medium bg-stone-100 hover:bg-stone-200 text-stone-700 transition">
+            Hủy
+          </button>
+          <button type="submit"
+            class="px-4 py-2 rounded-xl text-xs font-semibold bg-teal-700 hover:bg-teal-800 text-white shadow-sm transition">
+            Lưu tên mới
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- 5. SETTINGS & GITHUB EXPORT MODAL -->
   <div id="settingsModal" class="fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-sm hidden flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-stone-200 max-h-[92vh] overflow-y-auto space-y-5">
@@ -725,10 +804,10 @@
       { id: 'navy', name: 'Xanh biển đêm', main: '#24476e', dark: '#17304d', light: '#325d8c', lining: '#e3b888' }
     ];
 
-    const SHOW_DEMO_HINT = true;
+    const SHOW_DEMO_HINT = false;
 
     // Initial hashed accounts (default demo: linlynn@gmail.com / 2026)
-    const INITIAL_ACCOUNTS = [{"id": "acc-default", "label": "li***@gmail.com", "salt": "GXxWZfbZOLWuFfBZ", "verifier": "5cfc0e60ab244422473cc47f673b0672f4a7bc4768d35edde9edd74e25e1735c"}];
+    const INITIAL_ACCOUNTS = [{"id": "acc-linlynn", "label": "LinLynn", "salt": "jg29Hm7hrWbbMTyh", "verifier": "e48c255ce35936efd7b20bb1f051bca7d0c03f23e6ba540aaca46b9a9dd3526d"}];
 
     // Initial letters (Original Pigeon Letter preserved intact!)
     const INITIAL_LETTERS = [
@@ -745,7 +824,7 @@
 
     const STORAGE_KEYS = {
       letters: 'linlynn_drawer_letters_v1',
-      accounts: 'linlynn_drawer_accounts_v1',
+      accounts: 'linlynn_drawer_accounts_v2',
       session: 'linlynn_drawer_session_v1'
     };
 
@@ -761,6 +840,74 @@
     let isFlipped = false;
     let soundEnabled = true;
     let popTimer = null;
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCaAt1-YoSv4yLW0TucYSVagWsbpbaEAqI",
+      authDomain: "thu-cua-linlynn.firebaseapp.com",
+      projectId: "thu-cua-linlynn",
+      storageBucket: "thu-cua-linlynn.firebasestorage.app",
+      messagingSenderId: "342187767528",
+      appId: "1:342187767528:web:34a9a793ed04b82d0cbb5d",
+      measurementId: "G-6QZL7V35VR"
+    };
+
+    let db = null;
+    try {
+      if (typeof firebase !== 'undefined') {
+        const fbApp = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig);
+        db = firebase.firestore(fbApp);
+      }
+    } catch (e) {
+      console.warn('Firebase init skipped:', e);
+    }
+
+    let initialCloudMergeDone = false;
+
+    function startCloudSync() {
+      if (!db) return;
+      try {
+        db.collection('letters').orderBy('createdAt', 'asc').onSnapshot(
+          async (snapshot) => {
+            const cloudLetters = [];
+            snapshot.forEach((doc) => {
+              const d = doc.data();
+              if (d && d.id && d.payload) cloudLetters.push(d);
+            });
+
+            if (!initialCloudMergeDone) {
+              initialCloudMergeDone = true;
+              const cloudIds = new Set(cloudLetters.map(l => l.id));
+              const localOnly = letters.filter(l => l.id !== 'pigeon-original' && !cloudIds.has(l.id));
+              if (localOnly.length > 0) {
+                for (const item of localOnly) {
+                  const toSave = { ...item, createdAt: item.createdAt || Date.now() };
+                  try {
+                    await db.collection('letters').doc(item.id).set(toSave);
+                  } catch (err) {
+                    console.warn('Migration to Firestore failed for', item.id, err);
+                  }
+                }
+                if (snapshot.empty) {
+                  return;
+                }
+              }
+            }
+
+            const cloudOrig = cloudLetters.find(l => l.id === 'pigeon-original');
+            const origLetter = cloudOrig ? { ...INITIAL_LETTERS[0], title: cloudOrig.title || INITIAL_LETTERS[0].title } : INITIAL_LETTERS[0];
+            const nonOrig = cloudLetters.filter(l => l.id !== 'pigeon-original');
+            letters = [origLetter, ...nonOrig];
+            saveLetters();
+            renderDrawer();
+          },
+          (err) => {
+            console.warn('Firestore sync error:', err);
+          }
+        );
+      } catch (e) {
+        console.warn('Firestore listener error:', e);
+      }
+    }
 
     function loadState() {
       try {
@@ -958,7 +1105,7 @@
             <span class="absolute top-2 left-2 z-10 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/85 text-stone-700 shadow-sm">
               ${theme.name}
             </span>
-            ${letter.protected ? `<span class="absolute top-2 right-2 z-10 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100/95 text-amber-800 shadow-sm">Bức gốc</span>` : ''}
+
           </div>
           <div class="flex items-start justify-between gap-2 pt-0.5">
             <div class="min-w-0">
@@ -970,19 +1117,25 @@
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <span class="text-xs px-2 py-1 rounded-lg bg-stone-100 text-stone-600" title="Có khóa mật khẩu riêng">🔒</span>
-              ${!letter.protected ? `<button type="button" data-del-id="${letter.id}" class="del-letter-btn text-xs px-2 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 transition" title="Xóa thư này">🗑️</button>` : ''}
+              <button type="button" data-rename-id="${letter.id}" class="rename-letter-btn text-xs px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 font-medium transition flex items-center gap-1" title="Sửa tên thư">✏️ Sửa</button>
+              ${!letter.protected ? `<button type="button" data-del-id="${letter.id}" class="del-letter-btn text-xs px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-medium transition flex items-center gap-1" title="Xoá thư này">🗑️ Xoá</button>` : ''}
             </div>
           </div>
         `;
+
+        const renameBtn = card.querySelector('.rename-letter-btn');
+        if (renameBtn) {
+          renameBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            openRenameModal(letter);
+          });
+        }
 
         const delBtn = card.querySelector('.del-letter-btn');
         if (delBtn) {
           delBtn.addEventListener('click', (e) => {
             e.stopPropagation();
-            letters = letters.filter(l => l.id !== letter.id);
-            saveLetters();
-            renderDrawer();
-            showToast('Đã bỏ bức thư khỏi ngăn.');
+            openDeleteModal(letter);
           });
         }
 
@@ -1101,12 +1254,7 @@
       document.getElementById('viewerTitleBadge').textContent = letter.title;
       document.getElementById('viewerDateBadge').textContent = formatDisplayDate(letter.date);
 
-      const letterDemoHint = document.getElementById('letterDemoHint');
-      if (SHOW_DEMO_HINT && letter.id === 'pigeon-original') {
-        letterDemoHint.classList.remove('hidden');
-      } else {
-        letterDemoHint.classList.add('hidden');
-      }
+
 
       envelope.classList.remove('opened');
       cardContainer.classList.remove('popped', 'flipped');
@@ -1262,10 +1410,10 @@
       }
 
       try {
-        sessionStorage.setItem(STORAGE_KEYS.session, email.toLowerCase());
+        sessionStorage.setItem(STORAGE_KEYS.session, matched.label || email);
       } catch (err) {}
 
-      enterDrawer(email.toLowerCase());
+      enterDrawer(matched.label || email);
     });
 
     function enterDrawer(email) {
@@ -1305,6 +1453,124 @@
     });
 
     // Create Letter Modal
+    const renameModal = document.getElementById('renameModal');
+    const renameTitleInput = document.getElementById('renameTitleInput');
+    const renameError = document.getElementById('renameError');
+    let pendingRenameId = null;
+
+    function openRenameModal(letter) {
+      pendingRenameId = letter.id;
+      renameTitleInput.value = letter.title || '';
+      renameError.classList.add('hidden');
+      renameModal.classList.remove('hidden');
+      setTimeout(() => {
+        renameTitleInput.focus();
+        renameTitleInput.select();
+      }, 50);
+    }
+
+    function closeRenameModal() {
+      pendingRenameId = null;
+      renameModal.classList.add('hidden');
+    }
+
+    document.getElementById('closeRenameBtn').addEventListener('click', closeRenameModal);
+    document.getElementById('cancelRenameBtn').addEventListener('click', closeRenameModal);
+    renameModal.addEventListener('click', (e) => {
+      if (e.target === renameModal) closeRenameModal();
+    });
+
+    document.getElementById('renameForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const newTitle = renameTitleInput.value.trim();
+      if (!newTitle) {
+        renameError.classList.remove('hidden');
+        return;
+      }
+      if (!pendingRenameId) return;
+      const target = letters.find(l => l.id === pendingRenameId);
+      if (!target) {
+        closeRenameModal();
+        return;
+      }
+      target.title = newTitle;
+      saveLetters();
+      renderDrawer();
+      closeRenameModal();
+      if (db) {
+        try {
+          await db.collection('letters').doc(target.id).set({
+            ...target,
+            createdAt: target.createdAt || Date.now()
+          }, { merge: true });
+          showToast('Đã cập nhật tên thư!');
+        } catch (err) {
+          console.warn('Firestore rename error:', err);
+          showToast('Đã đổi tên trên máy (chưa đồng bộ được lên mạng).');
+        }
+      } else {
+        showToast('Đã cập nhật tên thư!');
+      }
+    });
+
+    const deleteModal = document.getElementById('deleteModal');
+    const deleteConfirmInput = document.getElementById('deleteConfirmInput');
+    const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+    const deleteError = document.getElementById('deleteError');
+    let pendingDeleteId = null;
+
+    function openDeleteModal(letter) {
+      pendingDeleteId = letter.id;
+      document.getElementById('deleteLetterTitle').textContent = `"${letter.title}"`;
+      deleteConfirmInput.value = '';
+      confirmDeleteBtn.disabled = true;
+      deleteError.classList.add('hidden');
+      deleteModal.classList.remove('hidden');
+      setTimeout(() => deleteConfirmInput.focus(), 50);
+    }
+
+    function closeDeleteModal() {
+      pendingDeleteId = null;
+      deleteModal.classList.add('hidden');
+    }
+
+    document.getElementById('closeDeleteBtn').addEventListener('click', closeDeleteModal);
+    document.getElementById('cancelDeleteBtn').addEventListener('click', closeDeleteModal);
+    deleteModal.addEventListener('click', (e) => {
+      if (e.target === deleteModal) closeDeleteModal();
+    });
+
+    deleteConfirmInput.addEventListener('input', () => {
+      const ok = deleteConfirmInput.value.trim().toLowerCase() === 'có';
+      confirmDeleteBtn.disabled = !ok;
+      if (ok) deleteError.classList.add('hidden');
+    });
+
+    document.getElementById('deleteForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (deleteConfirmInput.value.trim().toLowerCase() !== 'có') {
+        deleteError.classList.remove('hidden');
+        return;
+      }
+      if (!pendingDeleteId) return;
+      const delId = pendingDeleteId;
+      letters = letters.filter(l => l.id !== delId);
+      saveLetters();
+      renderDrawer();
+      closeDeleteModal();
+      if (db) {
+        try {
+          await db.collection('letters').doc(delId).delete();
+          showToast('Đã xoá bức thư khỏi ngăn chung.');
+        } catch (err) {
+          console.warn('Firestore delete error:', err);
+          showToast('Đã xoá trên máy (chưa xoá được trên mạng).');
+        }
+      } else {
+        showToast('Đã xoá bức thư khỏi ngăn.');
+      }
+    });
+
     const createModal = document.getElementById('createModal');
     document.getElementById('openCreateBtn').addEventListener('click', () => {
       const today = new Date().toISOString().split('T')[0];
@@ -1336,6 +1602,7 @@
         theme: selectedCreateTheme,
         envelopeColor: selectedCreateEnv,
         protected: false,
+        createdAt: Date.now(),
         payload
       };
 
@@ -1344,15 +1611,22 @@
       renderDrawer();
       createModal.classList.add('hidden');
       document.getElementById('createForm').reset();
-      showToast('Đã thêm thư mới! Nhớ bấm "Xuất web" để tải file up lên GitHub nhé.');
+      if (db) {
+        try {
+          await db.collection('letters').doc(newLetter.id).set(newLetter);
+          showToast('Đã lưu thư mới lên ngăn chung!');
+        } catch (err) {
+          console.warn('Firestore save error:', err);
+          showToast('Đã lưu thư trên máy (chưa đồng bộ được lên mạng).');
+        }
+      } else {
+        showToast('Đã thêm thư mới vào ngăn!');
+      }
     });
 
     // Settings & GitHub Export Modal
     const settingsModal = document.getElementById('settingsModal');
-    document.getElementById('openSettingsBtn').addEventListener('click', () => {
-      renderAccountsList();
-      settingsModal.classList.remove('hidden');
-    });
+
     document.getElementById('closeSettingsBtn').addEventListener('click', () => settingsModal.classList.add('hidden'));
 
     document.getElementById('addAccountForm').addEventListener('submit', async (e) => {
@@ -1394,7 +1668,7 @@
           `const INITIAL_LETTERS = ${letJson};`
         );
         if (hideDemo) {
-          html = html.replace(/const SHOW_DEMO_HINT = true;/, 'const SHOW_DEMO_HINT = false;');
+          html = html.replace(/const SHOW_DEMO_HINT = false;/, 'const SHOW_DEMO_HINT = false;');
         }
 
         // Restore active view
@@ -1419,9 +1693,8 @@
     // Boot
     (function init() {
       loadState();
+      startCloudSync();
       if (!SHOW_DEMO_HINT) {
-        const authHint = document.getElementById('authDemoHint');
-        if (authHint) authHint.classList.add('hidden');
       }
       try {
         const sess = sessionStorage.getItem(STORAGE_KEYS.session);
