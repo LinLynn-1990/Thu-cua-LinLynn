@@ -148,10 +148,11 @@
 
     @media (max-width: 640px) {
       .envelope-wrapper {
-        height: 200px;
+        width: min(300px, 86vw);
+        height: 192px;
       }
       .envelope-wrapper.opened {
-        transform: translateY(105px);
+        transform: translateY(72px);
       }
     }
 
@@ -320,15 +321,22 @@
     }
 
     @media (max-width: 640px) {
+      .card-container {
+        width: min(290px, 84vw);
+        height: min(370px, 48dvh);
+      }
       .card-container.flipped {
         width: 92vw;
-        height: min(580px, 68vh);
+        height: min(560px, 65dvh);
       }
       .envelope-wrapper.opened .card-container.popped {
-        transform: translateX(-50%) translateY(-12px) scale(1);
+        transform: translateX(-50%) translateY(-10px) scale(1);
       }
       .envelope-wrapper.opened .card-container.popped.flipped {
-        transform: translateX(-50%) translateY(15px) scale(1);
+        transform: translateX(-50%) translateY(8px) scale(1);
+      }
+      .card-back {
+        padding: 16px 18px;
       }
     }
 
@@ -493,7 +501,7 @@
   </div>
 
   <!-- 3. INTERACTIVE 3D ENVELOPE VIEWER MODAL -->
-  <div id="viewerModal" class="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-sm hidden flex flex-col items-center justify-between p-4 overflow-y-auto">
+  <div id="viewerModal" class="fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-sm hidden flex flex-col items-center justify-between p-3 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto overflow-x-hidden">
     <div class="w-full max-w-2xl flex items-center justify-between z-20 pt-1">
       <div class="bg-white/90 backdrop-blur-sm px-3.5 py-1.5 rounded-full text-xs font-medium text-stone-700 shadow-sm flex items-center gap-2">
         <span id="viewerTitleBadge"></span>
@@ -507,7 +515,7 @@
     </div>
 
     <!-- 3D Envelope Stage -->
-    <div class="stage w-full max-w-xl flex flex-col items-center justify-center my-auto pt-36 sm:pt-40 pb-6">
+    <div class="stage w-full max-w-xl flex flex-col items-center justify-center my-auto pt-14 sm:pt-36 pb-2 sm:pb-6">
       <div id="envelope" class="envelope-wrapper" role="region" aria-label="Phong bì thư tương tác">
         <div class="envelope-back"></div>
         <div class="envelope-lining"></div>
@@ -527,7 +535,7 @@
                 <span id="letterTag" class="text-[10px] sm:text-[11px] uppercase tracking-widest text-pink-600 font-semibold text-right"></span>
               </div>
 
-              <div id="letterBody" class="letter-scroll flex-1 pr-1.5 space-y-2.5 font-serif-letter text-base sm:text-[17px] leading-relaxed text-stone-700"></div>
+              <div id="letterBody" class="letter-scroll flex-1 pr-1.5 space-y-2.5 font-serif-letter text-[15.5px] sm:text-[17px] leading-relaxed text-stone-700"></div>
 
               <div class="border-t border-stone-200/80 pt-2 mt-2 flex items-center justify-between gap-2">
                 <span id="letterSignature" class="font-serif-letter italic text-sm sm:text-base text-stone-500"></span>
@@ -852,7 +860,8 @@
     const STORAGE_KEYS = {
       letters: 'linlynn_drawer_letters_v1',
       accounts: 'linlynn_drawer_accounts_v2',
-      session: 'linlynn_drawer_session_v1'
+      session: 'linlynn_drawer_session_v1',
+      origDeleted: 'linlynn_orig_deleted_v1'
     };
 
     // =========================================================
@@ -916,13 +925,24 @@
     function startCloudSync() {
       if (!db) return;
       try {
-        db.collection('letters').orderBy('createdAt', 'asc').onSnapshot(
+        db.collection('letters').onSnapshot(
           async (snapshot) => {
             const cloudLetters = [];
+            let origTombstone = false;
             snapshot.forEach((doc) => {
               const d = doc.data();
-              if (d && d.id && d.payload) cloudLetters.push(d);
+              if (!d) return;
+              if (d.id === 'pigeon-original' && d.deleted === true) {
+                origTombstone = true;
+                return;
+              }
+              if (d.id && d.payload) cloudLetters.push(d);
             });
+            cloudLetters.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+            if (origTombstone) {
+              try { localStorage.setItem(STORAGE_KEYS.origDeleted, 'true'); } catch (e) {}
+            }
 
             if (!initialCloudMergeDone) {
               initialCloudMergeDone = true;
@@ -943,10 +963,17 @@
               }
             }
 
+            const origDeleted = origTombstone || (function() {
+              try { return localStorage.getItem(STORAGE_KEYS.origDeleted) === 'true'; } catch (e) { return false; }
+            })();
             const cloudOrig = cloudLetters.find(l => l.id === 'pigeon-original');
-            const origLetter = cloudOrig ? { ...INITIAL_LETTERS[0], ...cloudOrig, protected: true } : INITIAL_LETTERS[0];
             const nonOrig = cloudLetters.filter(l => l.id !== 'pigeon-original');
-            letters = [origLetter, ...nonOrig];
+            if (origDeleted) {
+              letters = nonOrig;
+            } else {
+              const origLetter = cloudOrig ? { ...INITIAL_LETTERS[0], ...cloudOrig } : INITIAL_LETTERS[0];
+              letters = [origLetter, ...nonOrig];
+            }
             saveLetters();
             renderDrawer();
           },
@@ -961,18 +988,17 @@
 
     function loadState() {
       try {
+        const origDeleted = localStorage.getItem(STORAGE_KEYS.origDeleted) === 'true';
         const savedLetters = localStorage.getItem(STORAGE_KEYS.letters);
-        if (savedLetters) {
+        if (savedLetters !== null) {
           const parsed = JSON.parse(savedLetters);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            // Ensure original pigeon letter is always present
-            const hasOrig = parsed.some(l => l.id === 'pigeon-original');
-            letters = hasOrig ? parsed : [INITIAL_LETTERS[0], ...parsed];
+          if (Array.isArray(parsed)) {
+            letters = origDeleted ? parsed.filter(l => l.id !== 'pigeon-original') : parsed;
           } else {
-            letters = [...INITIAL_LETTERS];
+            letters = origDeleted ? [] : [...INITIAL_LETTERS];
           }
         } else {
-          letters = [...INITIAL_LETTERS];
+          letters = origDeleted ? [] : [...INITIAL_LETTERS];
         }
       } catch (e) {
         letters = [...INITIAL_LETTERS];
@@ -1168,7 +1194,7 @@
             <div class="flex items-center gap-1.5 shrink-0">
               <span class="text-xs px-2 py-1 rounded-lg bg-stone-100 text-stone-600" title="Có khóa mật khẩu riêng">🔒</span>
               <button type="button" data-rename-id="${letter.id}" class="rename-letter-btn text-xs px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-700 font-medium transition flex items-center gap-1" title="Sửa tên thư">✏️ Sửa</button>
-              ${!letter.protected ? `<button type="button" data-del-id="${letter.id}" class="del-letter-btn text-xs px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-medium transition flex items-center gap-1" title="Xoá thư này">🗑️ Xoá</button>` : ''}
+              <button type="button" data-del-id="${letter.id}" class="del-letter-btn text-xs px-2 sm:px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-medium transition flex items-center gap-1" title="Xoá thư này">🗑️ Xoá</button>
             </div>
           </div>
         `;
@@ -1616,9 +1642,16 @@
       saveLetters();
       renderDrawer();
       closeDeleteModal();
+      if (delId === 'pigeon-original') {
+        try { localStorage.setItem(STORAGE_KEYS.origDeleted, 'true'); } catch (e) {}
+      }
       if (db) {
         try {
-          await db.collection('letters').doc(delId).delete();
+          if (delId === 'pigeon-original') {
+            await db.collection('letters').doc('pigeon-original').set({ id: 'pigeon-original', deleted: true, updatedAt: Date.now() });
+          } else {
+            await db.collection('letters').doc(delId).delete();
+          }
           showToast('Đã xoá bức thư khỏi ngăn chung.');
         } catch (err) {
           console.warn('Firestore delete error:', err);
